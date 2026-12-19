@@ -1,0 +1,5 @@
+Alert: Authentication anomaly detected for user analyst@example.test.
+Source IP: 198.51.100.24
+Destination: mail.example.test
+Timestamp: 2026-12-17T09:05:00Z
+Context: A new session was created shortly after the unusual VPN login. Confirm whether this is expected user activity.

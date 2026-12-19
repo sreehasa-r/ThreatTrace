@@ -1,0 +1,5 @@
+Alert: Multiple failed login attempts followed by a successful login for user analyst@example.test.
+Source IP: 198.51.100.24
+Destination: vpn.example.test
+Timestamp: 2026-12-17T08:42:00Z
+Context: Login originated from an unusual network. Endpoint telemetry is not yet available.

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ThreatTrace – Memory-Powered Threat Investigation</title>
+<style>
+:root{--bg:#0a0f1d;--panel:#111a2e;--panel2:#0d1526;--line:#25344f;--muted:#93a3bf;--text:#e9f0fd;--accent:#4fd1b0;--warn:#f0b33c;--bad:#ef5b5b;--ok:#4fd1b0;--info:#6aa6ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 12% -5%,#1b3358 0,transparent 38%),var(--bg);color:var(--text);font:14.5px/1.5 system-ui,-apple-system,Segoe UI,Arial,sans-serif}
+main{max-width:1180px;margin:auto;padding:22px 16px 40px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{font-size:23px;font-weight:850;letter-spacing:.5px}.brand b{color:var(--accent)}.tag{color:var(--muted);font-size:13px}
+.pills{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pill{border:1px solid var(--line);border-radius:30px;padding:5px 11px;font-size:12px;color:#c5d2ea;background:#0c1424}
+.pill.ok{border-color:#2c7a68;color:var(--ok)}.pill.warn{border-color:#8a6a24;color:var(--warn)}.pill.bad{border-color:#8a3030;color:var(--bad)}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.1;letter-spacing:-1px;margin:26px 0 8px}h1 em{font-style:normal;color:var(--accent)}
+.sub{color:var(--muted);max-width:720px;margin:0 0 6px}
+.grid{display:grid;grid-template-columns:1.25fr .75fr;gap:16px;margin-top:18px}
+.panel{background:linear-gradient(150deg,#15203a,#0f172a);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:16px}
+.grid .panel{margin-top:0}
+h2{font-size:12px;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);margin:0 0 12px;font-weight:700}
+h3{font-size:14px;margin:16px 0 6px}
+textarea{width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:11px;font:13.5px/1.5 ui-monospace,Consolas,monospace;resize:vertical}
+textarea:focus,button:focus-visible{outline:2px solid var(--info);outline-offset:1px}
+#alert{height:190px}#note{height:70px;font-family:inherit}
+button{border:0;border-radius:8px;padding:10px 15px;background:var(--accent);color:#06211b;font-weight:800;cursor:pointer;font-size:14px}
+button.sec{background:#22314d;color:var(--text);border:1px solid #3a4d70;font-weight:600;padding:7px 11px;font-size:12.5px}
+button:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.msg{margin-top:10px;padding:9px 12px;border-radius:8px;font-size:13px;border:1px solid var(--line);background:#0c1424;color:var(--muted)}
+.msg.ok{border-color:#2c7a68;color:var(--ok)}.msg.err{border-color:#8a3030;color:#ff9a9a;background:#1f1115}.msg.warn{border-color:#8a6a24;color:var(--warn);background:#1d1a10}.msg.busy{color:var(--info);border-color:#2d4d83}
+.steps{list-style:none;margin:0;padding:0}.steps li{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #1d2b45;color:var(--muted);font-size:13px}
+.steps li:last-child{border:0}.dot{width:10px;height:10px;border-radius:50%;background:#32435f;margin-top:5px;flex:none}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}.dot.busy{background:var(--info);animation:p 1s infinite}
+@keyframes p{50%{opacity:.3}}
+.steps b{color:var(--text)}
+#result{display:none}
+.sev{display:inline-block;padding:4px 12px;border-radius:6px;font-weight:800;font-size:13px}
+.sev.Low{background:#173a31;color:var(--ok)}.sev.Medium{background:#3a3114;color:var(--warn)}.sev.High{background:#4a2216;color:#ff9a5b}.sev.Critical{background:#4d1418;color:#ff7777}
+.meter{height:8px;background:#1b2942;border-radius:6px;overflow:hidden;width:160px;display:inline-block;vertical-align:middle;margin:0 8px}
+.meter i{display:block;height:100%;background:var(--info)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chip{background:#0c1424;border:1px solid var(--line);border-radius:6px;padding:3px 8px;font:12px ui-monospace,Consolas,monospace;word-break:break-all}
+.chip small{color:var(--muted);margin-right:5px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+ul.l{margin:4px 0 0;padding-left:18px}ul.l li{margin:3px 0}
+.empty{color:var(--muted);font-style:italic}
+.card{border:1px solid var(--line);border-left:3px solid var(--info);background:var(--panel2);border-radius:8px;padding:10px 12px;margin-top:8px;font-size:13px}
+.shared{display:inline-block;background:#1b2f4d;border:1px solid #2d4d83;color:#a9c8ff;border-radius:5px;padding:1px 7px;margin:2px 4px 2px 0;font:12px ui-monospace,Consolas,monospace}.card.fb{border-left-color:var(--warn)}.card .meta{color:var(--muted);font-size:12px;margin-bottom:4px}.card .txt{white-space:pre-wrap;word-break:break-word;max-height:150px;overflow:auto}
+.verdicts{display:flex;gap:8px;flex-wrap:wrap}.verdicts label{border:1px solid var(--line);border-radius:8px;padding:7px 11px;cursor:pointer;background:#0c1424;font-size:13px}
+.verdicts input{margin-right:6px}.verdicts label:has(input:checked){border-color:var(--accent);color:var(--accent)}
+footer{margin-top:22px;color:#6f7f9a;font-size:12px}
+@media(max-width:820px){.grid,.two{grid-template-columns:1fr}}
+</style></head><body><main>
+<header>
+ <div><div class="brand">THREAT<b>TRACE</b></div><div class="tag">Memory-powered cyber threat investigation agent</div></div>
+ <div class="pills"><span class="pill" id="pHs">Hindsight: checking…</span><span class="pill" id="pGroq">Groq: checking…</span><button class="sec" id="btnTest" onclick="testConn()">Test Hindsight connection</button></div>
+</header>
+<h1>Investigate alerts. <em>Learn from every case.</em></h1>
+<p class="sub">ThreatTrace extracts indicators, recalls related past investigations and analyst feedback from Hindsight, produces a structured triage report, then retains the result so the next alert starts with context. The analyst always makes the final call.</p>
+<div id="banner"></div>
+
+<div class="grid">
+ <section class="panel"><h2>1 · Security alert</h2>
+  <textarea id="alert" spellcheck="false" aria-label="Security alert text" placeholder="Paste a synthetic or authorised security alert…"></textarea>
+  <div class="row"><button id="run" onclick="investigate()">Analyse Alert</button><span class="tag">Load sample:</span><span id="samples" class="row" style="margin:0"></span></div>
+  <div class="msg" id="status">Use synthetic or authorised defensive telemetry only.</div>
+ </section>
+ <section class="panel"><h2>2 · Hindsight memory loop</h2>
+  <ul class="steps">
+   <li><span class="dot" id="dRecall"></span><div><b>Recall</b> – related past cases &amp; analyst feedback<div id="tRecall">Not run yet.</div></div></li>
+   <li><span class="dot" id="dAnalyse"></span><div><b>Analyse</b> – alert + indicators + recalled context<div id="tAnalyse">Not run yet.</div></div></li>
+   <li><span class="dot" id="dRetain"></span><div><b>Retain</b> – store this investigation<div id="tRetain">Not run yet.</div></div></li>
+   <li><span class="dot" id="dFb"></span><div><b>Feedback</b> – analyst verdict retained<div id="tFb">Waiting for feedback.</div></div></li>
+  </ul>
+ </section>
+</div>
+
+<section class="panel" id="result">
+ <h2>3 · Investigation report</h2>
+ <div id="modeNote"></div>
+ <div class="row" style="margin-top:0"><span class="sev" id="sev"></span><span>Confidence <span class="meter"><i id="confBar"></i></span><b id="conf"></b></span><span class="pill" id="review"></span></div>
+ <h3>Alert summary</h3><div id="summary"></div>
+ <h3>Extracted indicators <span class="tag">(pattern-matched, unverified – not confirmed malicious)</span></h3><div class="chips" id="inds"></div>
+ <h3>Threat assessment</h3><div id="assess"></div>
+ <div class="two">
+  <div><h3>Evidence <span class="tag">(from the alert)</span></h3><ul class="l" id="evid"></ul>
+       <h3>Assumptions <span class="tag">(not verified)</span></h3><ul class="l" id="assum"></ul></div>
+  <div><h3>Historical context used</h3><ul class="l" id="hist"></ul>
+       <h3>Recommended defensive actions</h3><ul class="l" id="acts"></ul></div>
+ </div>
+ <h3>Confidence rationale</h3><div id="confWhy"></div>
+</section>
+
+<section class="panel" id="related" style="display:none">
+ <h2>4 · Threat relationships &amp; related previous investigations (recalled from memory)</h2>
+ <h3 style="margin-top:0">Indicators seen before <span class="tag">(shared between this alert and recalled cases; context, not proof)</span></h3>
+ <div id="relLinks"></div>
+ <h3>Recalled cases</h3>
+ <div id="relBody"></div>
+</section>
+
+<section class="panel" id="fbPanel" style="display:none">
+ <h2>5 · Analyst feedback</h2>
+ <div class="verdicts" role="radiogroup" aria-label="Analyst verdict">
+  <label><input type="radio" name="verdict" value="true_positive">Confirmed threat</label>
+  <label><input type="radio" name="verdict" value="false_positive">False positive</label>
+  <label><input type="radio" name="verdict" value="needs_review" checked>Needs review</label>
+ </div>
+ <textarea id="note" maxlength="2000" aria-label="Analyst note or correction" placeholder="Correction or comment, e.g. 'User was travelling; VPN login was legitimate.'"></textarea>
+ <div class="row"><button id="fbBtn" onclick="sendFeedback()">Submit Feedback</button></div>
+ <div class="msg" id="fbStatus" style="display:none"></div>
+</section>
+<footer>ThreatTrace · decision support only · all findings require analyst verification · use synthetic or authorised data</footer>
+</main>
+<script>
+let last=null;
+const $=id=>document.getElementById(id);
+function setMsg(id,t,c){const e=$(id);e.style.display='block';e.className='msg '+(c||'');e.textContent=t}
+function dot(id,c){$(id).className='dot '+(c||'')}
+function fill(id,items,empty){const e=$(id);e.textContent='';if(!items||!items.length){const li=document.createElement('li');li.className='empty';li.textContent=empty||'None.';e.appendChild(li);return}items.forEach(t=>{const li=document.createElement('li');li.textContent=t;e.appendChild(li)})}
+function pill(id,text,c){const e=$(id);e.textContent=text;e.className='pill '+(c||'')}
+async function api(path,opt){const r=await fetch(path,opt);let d={};try{d=await r.json()}catch(e){}if(!r.ok){const det=d.detail;throw Error(typeof det==='string'?det:(det?JSON.stringify(det):'HTTP '+r.status))}return d}
+
+async function health(){
+ try{const d=await api('/api/health');
+  pill('pHs',d.hindsight_configured?`Hindsight: configured (bank ${d.bank_id})`:'Hindsight: NOT configured – local demo',d.hindsight_configured?'ok':'warn');
+  pill('pGroq',d.groq_configured?`Groq: ${d.groq_model}`:'Groq: not configured – fallback demo',d.groq_configured?'ok':'warn');
+  const b=$('banner');b.textContent='';
+  if(!d.hindsight_configured){const m=document.createElement('div');m.className='msg warn';m.textContent='LOCAL DEMO MODE: no Hindsight API key set. Memory below is session-only and is NOT Hindsight. Add HINDSIGHT_API_KEY to backend/.env to use real Hindsight.';b.appendChild(m)}
+ }catch(e){pill('pHs','API unavailable','bad');pill('pGroq','API unavailable','bad');setMsg('status','Cannot reach the backend. Start the server first.','err')}
+}
+async function testConn(){const b=$('btnTest');b.disabled=true;b.textContent='Testing…';
+ try{const d=await api('/api/status');pill('pHs',d.reachable?`Hindsight: connected (bank ${d.bank_id})`:'Hindsight: '+(d.mode==='hindsight'?'connection FAILED':'not configured'),d.reachable?'ok':(d.mode==='hindsight'?'bad':'warn'));setMsg('status',d.detail,d.reachable?'ok':'err')}
+ catch(e){setMsg('status','Test failed: '+e.message,'err')}finally{b.disabled=false;b.textContent='Test Hindsight connection'}}
+async function loadSamples(){try{const s=await api('/api/samples');const w=$('samples');s.forEach((x,i)=>{const b=document.createElement('button');b.className='sec';b.textContent=x.name.replace('alert ','#');b.title=x.name;b.onclick=()=>{$('alert').value=x.text};w.appendChild(b);if(i===0&&!$('alert').value)$('alert').value=x.text})}catch(e){}}
+
+async function investigate(){
+ const b=$('run');const text=$('alert').value.trim();
+ if(text.length<10){setMsg('status','Please enter an alert (at least 10 characters).','err');return}
+ b.disabled=true;setMsg('status','Recalling memory, analysing, retaining…','busy');
+ ['dRecall','dAnalyse','dRetain'].forEach(i=>dot(i,'busy'));['tRecall','tAnalyse','tRetain'].forEach(i=>$(i).textContent='Working…');
+ try{
+  const d=await api('/api/investigate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({alert:text})});
+  last=d;render(d);setMsg('status','Investigation complete. Analyst review is required before acting.','ok');
+ }catch(e){['dRecall','dAnalyse','dRetain'].forEach(i=>dot(i,'bad'));setMsg('status','Error: '+e.message,'err')}
+ finally{b.disabled=false}
+}
+function render(d){
+ const r=d.report,m=d.memory,real=m.mode==='hindsight';
+ $('result').style.display='block';$('related').style.display='block';$('fbPanel').style.display='block';
+ const sv=$('sev');sv.textContent='Severity: '+r.severity;sv.className='sev '+r.severity;
+ $('conf').textContent=r.confidence+'%';$('confBar').style.width=r.confidence+'%';
+ pill('review','Analyst review: '+r.analyst_review_status,'warn');
+ const mn=$('modeNote');mn.textContent='';
+ if(r.analysis_mode!=='groq'){const x=document.createElement('div');x.className='msg warn';x.textContent=r.analysis_note;mn.appendChild(x)}
+ $('summary').textContent=r.alert_summary;$('assess').textContent=r.threat_assessment||'—';$('confWhy').textContent=r.confidence_rationale||'—';
+ fill('evid',r.evidence,'No evidence listed.');fill('assum',r.assumptions,'None stated.');fill('hist',r.historical_context,'No related prior investigations were recalled.');fill('acts',r.recommended_actions,'None.');
+ const ic=$('inds');ic.textContent='';const ks=Object.keys(d.indicators);
+ if(!ks.length){ic.innerHTML='';const s=document.createElement('span');s.className='empty';s.textContent='No indicators extracted.';ic.appendChild(s)}
+ ks.forEach(k=>d.indicators[k].forEach(v=>{const c=document.createElement('span');c.className='chip';const sm=document.createElement('small');sm.textContent=k;c.appendChild(sm);c.appendChild(document.createTextNode(v));ic.appendChild(c)}));
+ // memory steps
+ if(m.recall_ok){dot('dRecall','ok');$('tRecall').textContent=`${real?'Hindsight':'LOCAL DEMO (not Hindsight)'}: ${m.recalled_count} related memor${m.recalled_count===1?'y':'ies'} recalled.`}
+ else{dot('dRecall','bad');$('tRecall').textContent='Recall FAILED: '+(m.recall_error||'unknown error')}
+ const am=r.analysis_mode;dot('dAnalyse',am==='groq'?'ok':'warn');$('tAnalyse').textContent=am==='groq'?`Groq (${r.model||'model'})`:r.analysis_note;
+ const rt=m.retain;
+ if(rt.stored){dot('dRetain','ok');$('tRetain').textContent=`Stored in Hindsight bank "${rt.bank_id}" as ${rt.document_id}.`}
+ else if(rt.local_session_only){dot('dRetain','warn');$('tRetain').textContent=rt.note}
+ else{dot('dRetain','bad');$('tRetain').textContent='Retain FAILED: '+(rt.error||'unknown error')}
+ dot('dFb','');$('tFb').textContent='Waiting for feedback.';
+ // relationships
+ const rl=$('relLinks');rl.textContent='';
+ if(!(m.relationships||[]).length){const e=document.createElement('div');e.className='empty';e.textContent='No indicator in this alert has been seen in recalled memory.';rl.appendChild(e)}
+ (m.relationships||[]).forEach(x=>{const c=document.createElement('div');c.className='card';const mt=document.createElement('div');mt.className='meta';
+  const parts=x.seen_in.map(h=>(h.kind==='analyst_feedback'?'analyst feedback':'investigation')+(h.investigation_id?' '+h.investigation_id.slice(0,8):'')+(h.verdict?' ['+h.verdict+']':''));
+  mt.textContent='Previously seen in: '+parts.join('; ');const t=document.createElement('div');t.className='txt';t.textContent=x.type+': '+x.indicator;c.appendChild(t);c.appendChild(mt);rl.appendChild(c)});
+ // related
+ const rb=$('relBody');rb.textContent='';
+ if(!m.recalled_memories.length){const e=document.createElement('div');e.className='empty';e.textContent=m.recall_ok?'No related previous investigations found (memory is empty or nothing matched). This is expected for the first alert.':'Recall failed – see memory loop status.';rb.appendChild(e)}
+ m.recalled_memories.forEach(x=>{const c=document.createElement('div');c.className='card'+(x.kind==='analyst_feedback'?' fb':'');
+  const mt=document.createElement('div');mt.className='meta';
+  mt.textContent=(x.kind==='analyst_feedback'?'Analyst feedback':x.kind==='investigation'?'Previous investigation':'Memory')+(x.investigation_id?' · case '+x.investigation_id.slice(0,8):'')+(x.occurred_at?' · '+x.occurred_at.slice(0,19):'')+(x.matched_terms?' · matched: '+x.matched_terms.join(', '):'')+(real?' · source: Hindsight':' · source: local demo');
+  const t=document.createElement('div');t.className='txt';t.textContent=x.text;c.appendChild(mt);if((x.shared_indicators||[]).length){const sh=document.createElement('div');x.shared_indicators.forEach(i=>{const b=document.createElement('span');b.className='shared';b.textContent=i.value;sh.appendChild(b)});c.appendChild(sh)}if(x.verdict){const v=document.createElement('div');v.className='meta';v.textContent='Analyst verdict recorded: '+x.verdict;c.appendChild(v)}c.appendChild(t);rb.appendChild(c)});
+ $('fbStatus').style.display='none';
+}
+async function sendFeedback(){
+ if(!last)return;const b=$('fbBtn');b.disabled=true;setMsg('fbStatus','Saving feedback…','busy');dot('dFb','busy');
+ const verdict=document.querySelector('input[name=verdict]:checked').value;
+ try{const d=await api('/api/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({investigation_id:last.investigation_id,verdict,note:$('note').value,alert:last.alert,summary:last.report.alert_summary})});
+  const f=d.feedback_storage;
+  if(f.stored){dot('dFb','ok');$('tFb').textContent='Feedback retained in Hindsight.';setMsg('fbStatus','Feedback retained in Hindsight. It will be recalled for related future alerts.','ok');pill('review','Analyst review: '+verdict,'ok')}
+  else if(f.local_session_only){dot('dFb','warn');$('tFb').textContent=f.note;setMsg('fbStatus',f.note,'warn')}
+  else{dot('dFb','bad');$('tFb').textContent='Feedback NOT stored.';setMsg('fbStatus','Feedback NOT stored in Hindsight: '+(f.error||'unknown error'),'err')}
+ }catch(e){dot('dFb','bad');setMsg('fbStatus','Could not save feedback: '+e.message,'err')}
+ finally{b.disabled=false}
+}
+health();loadSamples();
+</script></body></html>
